@@ -18,6 +18,8 @@ from ingest import (
     chunk_pages,
     chunk_text,
     chunk_text_words,
+    crops_on_page,
+    describe_crop,
     extract_images,
     extract_pages,
     image_id,
@@ -441,3 +443,20 @@ def test_a_non_pdf_is_rejected() -> None:
 
 def test_a_text_only_pdf_has_no_images() -> None:
     assert extract_images(_make_pdf([PAGE_ONE_TEXT, PAGE_TWO_TEXT])) == []
+
+
+def test_one_page_pdf_crop_has_page_bbox_and_bytes() -> None:
+    rect = (40.0, 50.0, 140.0, 160.0)
+    images = extract_images(_pdf_with_images([[rect]]))
+
+    assert len(images) == 1
+    image = images[0]
+    assert image.page_no == 1
+    assert image.bbox == pytest.approx(rect, abs=0.5)
+    assert image.data
+    assert crops_on_page(images, 1) == [image]
+    assert crops_on_page(images, 2) == []
+    line = describe_crop(image)
+    kind = image.fmt or "bin"
+    assert line.startswith(kind + "  ")
+    assert line.endswith(f"{len(image.data)} B")

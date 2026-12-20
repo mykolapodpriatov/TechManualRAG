@@ -209,22 +209,38 @@ def index_pages(
     return total
 
 
-def _page_range_filter(pages: tuple[int, int] | None) -> qmodels.Filter | None:
+def _page_range_filter(
+    pages: tuple[int | None, int | None] | None,
+) -> qmodels.Filter | None:
     """Build an inclusive ``page_no`` payload filter, or ``None`` if unset.
 
+    Either bound may be omitted. ``(start, None)`` keeps pages at or after
+    ``start``. ``(None, end)`` keeps pages at or before ``end``. Both omitted,
+    or ``pages is None``, means no page filter.
+
     Raises:
-        ValueError: If the range is inverted, empty, or not 1-based.
+        ValueError: If a set bound is below 1, or if both are set and the
+            range is inverted.
     """
     if pages is None:
         return None
     lo, hi = pages
-    if lo < 1 or hi < lo:
+    if lo is None and hi is None:
+        return None
+    if (lo is not None and lo < 1) or (hi is not None and hi < 1):
+        raise ValueError(f"invalid pages range {pages!r}; each bound must be >= 1")
+    if lo is not None and hi is not None and hi < lo:
         raise ValueError(f"invalid pages range {pages!r}; expected 1 <= start <= end")
+    bounds: dict[str, int] = {}
+    if lo is not None:
+        bounds["gte"] = lo
+    if hi is not None:
+        bounds["lte"] = hi
     return qmodels.Filter(
         must=[
             qmodels.FieldCondition(
                 key="page_no",
-                range=qmodels.Range(gte=lo, lte=hi),
+                range=qmodels.Range(**bounds),
             )
         ]
     )
@@ -236,7 +252,7 @@ def search(
     top_k: int = 5,
     path: str = DEFAULT_QDRANT_PATH,
     *,
-    pages: tuple[int, int] | None = None,
+    pages: tuple[int | None, int | None] | None = None,
     min_score: float | None = None,
     embedder: Embedder | None = None,
 ) -> list[SearchResult]:
@@ -247,8 +263,10 @@ def search(
         collection_name: Qdrant collection to search, as passed to :func:`build_index`.
         top_k: Maximum number of results to return.
         path: Directory of the local Qdrant store, as passed to :func:`build_index`.
-        pages: Optional inclusive 1-based ``(start, end)`` page range. When set,
-            only chunks whose ``page_no`` falls inside the range are returned.
+        pages: Optional inclusive 1-based ``(start, end)`` page range. Either
+            side may be ``None``: ``(start, None)`` means that page and later,
+            ``(None, end)`` means that page and earlier. ``None`` (or both
+            sides ``None``) does not filter on page.
         min_score: Optional cosine-score floor in ``[0, 1]``. Hits below it
             are dropped after the Qdrant query. ``None`` keeps every hit.
         embedder: Optional embedding backend override; see :func:`embed_chunks`.

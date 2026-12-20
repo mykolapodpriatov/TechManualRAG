@@ -163,6 +163,63 @@ def test_whitespace_query_exits_nonzero(
     assert "empty" in capsys.readouterr().err
 
 
+def test_from_page_and_to_page_filter_json(
+    qdrant_path: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    build_index(
+        [
+            PageChunks(page_no=1, chunks=["Torque spec page one about head bolts."]),
+            PageChunks(page_no=2, chunks=["Torque spec page two about lock nuts."]),
+            PageChunks(page_no=3, chunks=["Torque spec page three about washers."]),
+        ],
+        "manuals",
+        path=qdrant_path,
+        embedder=_stub_embedder,
+    )
+
+    exit_code = main(
+        ["torque spec", "--qdrant-path", qdrant_path, "--from-page", "2", "--json"],
+        embedder=_stub_embedder,
+    )
+    assert exit_code == 0
+    from_two = {hit["page"] for hit in json.loads(capsys.readouterr().out)}
+    assert from_two == {2, 3}
+
+    exit_code = main(
+        ["torque spec", "--qdrant-path", qdrant_path, "--to-page", "2", "--json"],
+        embedder=_stub_embedder,
+    )
+    assert exit_code == 0
+    until_two = {hit["page"] for hit in json.loads(capsys.readouterr().out)}
+    assert until_two == {1, 2}
+
+
+def test_inverted_page_range_exits_2(
+    qdrant_path: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    build_index(
+        [PageChunks(page_no=1, chunks=["Torque spec page one about head bolts."])],
+        "manuals",
+        path=qdrant_path,
+        embedder=_stub_embedder,
+    )
+
+    exit_code = main(
+        [
+            "torque spec",
+            "--qdrant-path",
+            qdrant_path,
+            "--from-page",
+            "3",
+            "--to-page",
+            "1",
+        ],
+        embedder=_stub_embedder,
+    )
+    assert exit_code == 2
+    assert "invalid pages" in capsys.readouterr().err
+
+
 def test_json_is_an_array_even_when_no_chunks_match(
     qdrant_path: str, capsys: pytest.CaptureFixture[str]
 ) -> None:

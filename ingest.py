@@ -120,6 +120,21 @@ def extract_pages(pdf_bytes: bytes) -> list[Page]:
         doc.close()
 
 
+def describe_crop(image: PageImage) -> str:
+    """One line for a placement: format, bbox in PDF points, byte size.
+
+    The UI lists this next to the page text. It does not index the bytes.
+    """
+    x0, y0, x1, y1 = image.bbox
+    kind = image.fmt or "bin"
+    return f"{kind}  {x0:.1f},{y0:.1f},{x1:.1f},{y1:.1f}  {len(image.data)} B"
+
+
+def crops_on_page(images: list[PageImage], page_no: int) -> list[PageImage]:
+    """Placements that sit on ``page_no``, in the order extract_images returns."""
+    return [image for image in images if image.page_no == page_no]
+
+
 def image_id(page_no: int, index: int) -> str:
     """Stable identifier for one image placement within a document.
 

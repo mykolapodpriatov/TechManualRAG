@@ -1,6 +1,6 @@
 import streamlit as st
 
-from ingest import extract_pages
+from ingest import crops_on_page, describe_crop, extract_images, extract_pages
 from retrieve import DEFAULT_COLLECTION, index_pages, search
 
 PREVIEW_CHARS = 2000
@@ -14,11 +14,17 @@ def main():
     uploaded_file = st.file_uploader("Загрузить PDF руководство", type=["pdf"])
 
     if uploaded_file is not None:
+        raw = uploaded_file.getvalue()
         try:
-            pages = extract_pages(uploaded_file.getvalue())
+            pages = extract_pages(raw)
         except ValueError as exc:
             st.error(f"Не удалось обработать PDF: {exc}")
         else:
+            try:
+                images = extract_images(raw)
+            except ValueError as exc:
+                images = []
+                st.caption(f"Изображения не прочитаны: {exc}")
             st.success(f"Файл загружен. Извлечено страниц: {len(pages)}.")
 
             # Indexing is behind an explicit button, not automatic on upload:
@@ -57,7 +63,13 @@ def main():
                         st.text(page.text[:PREVIEW_CHARS])
                     else:
                         st.caption("(на этой странице нет извлекаемого текста)")
-        # TODO: Кропы изображений и таблиц
+                    page_crops = crops_on_page(images, page.page_no)
+                    if page_crops:
+                        st.caption("Изображения на странице")
+                        for crop in page_crops:
+                            st.text(describe_crop(crop))
+                    else:
+                        st.caption("Изображений на странице нет.")
 
     with st.sidebar:
         st.subheader("Страницы")

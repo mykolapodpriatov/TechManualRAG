@@ -358,6 +358,20 @@ def build_parser() -> argparse.ArgumentParser:
         help="Maximum number of results to return (default: 5).",
     )
     parser.add_argument(
+        "--from-page",
+        type=int,
+        default=None,
+        metavar="N",
+        help="First page to keep, inclusive. Omit to leave the start open.",
+    )
+    parser.add_argument(
+        "--to-page",
+        type=int,
+        default=None,
+        metavar="N",
+        help="Last page to keep, inclusive. Omit to leave the end open.",
+    )
+    parser.add_argument(
         "--json",
         action="store_true",
         dest="as_json",
@@ -385,13 +399,21 @@ def main(argv: Sequence[str] | None = None, *, embedder: Embedder | None = None)
             "Index a manual first: python ingest.py manual.pdf --index"
         )
 
-    results = search(
-        args.query,
-        args.collection,
-        top_k=args.top_k,
-        path=args.qdrant_path,
-        embedder=embedder,
-    )
+    pages: tuple[int | None, int | None] | None = None
+    if args.from_page is not None or args.to_page is not None:
+        pages = (args.from_page, args.to_page)
+
+    try:
+        results = search(
+            args.query,
+            args.collection,
+            top_k=args.top_k,
+            path=args.qdrant_path,
+            pages=pages,
+            embedder=embedder,
+        )
+    except ValueError as exc:
+        return _fail(str(exc))
 
     if args.as_json:
         payload = [

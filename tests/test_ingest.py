@@ -80,6 +80,7 @@ def test_extract_pages_rejects_non_pdf_input() -> None:
 
 def test_chunk_text_empty_returns_no_chunks() -> None:
     assert chunk_text("") == []
+    assert chunk_text(" \n\t ") == []
 
 
 def test_chunk_text_short_text_single_chunk() -> None:

@@ -176,6 +176,49 @@ def test_build_index_updates_existing_chunk_text(qdrant_path: str) -> None:
     assert results[0].text == "New content about torque specifications."
 
 
+def test_blank_page_indexes_nothing(qdrant_path: str) -> None:
+    for text in ("", " \n\t "):
+        stored = index_pages(
+            [Page(page_no=1, text=text)],
+            "manuals",
+            path=qdrant_path,
+            embedder=_stub_embedder,
+        )
+        assert stored == 0
+        assert (
+            search("torque", "manuals", path=qdrant_path, embedder=_stub_embedder) == []
+        )
+
+
+def test_mixed_blank_and_text_indexes_only_the_text_page(qdrant_path: str) -> None:
+    first = [
+        Page(page_no=1, text="   "),
+        Page(page_no=2, text="Torque spec for the head bolts."),
+    ]
+    assert index_pages(first, "manuals", path=qdrant_path, embedder=_stub_embedder) == 1
+
+    results = search(
+        "torque spec", "manuals", path=qdrant_path, top_k=10, embedder=_stub_embedder
+    )
+    assert len(results) == 1
+    assert results[0].page_no == 2
+    assert results[0].text == "Torque spec for the head bolts."
+
+    second = [
+        Page(page_no=1, text=""),
+        Page(page_no=2, text="New content about torque specifications."),
+    ]
+    assert (
+        index_pages(second, "manuals", path=qdrant_path, embedder=_stub_embedder) == 1
+    )
+    updated = search(
+        "torque", "manuals", path=qdrant_path, top_k=10, embedder=_stub_embedder
+    )
+    assert len(updated) == 1
+    assert updated[0].chunk_id == results[0].chunk_id
+    assert updated[0].text == "New content about torque specifications."
+
+
 def test_search_pages_restricts_hits_to_range(qdrant_path: str) -> None:
     three_pages = [
         PageChunks(page_no=1, chunks=["Torque spec page one about head bolts."]),

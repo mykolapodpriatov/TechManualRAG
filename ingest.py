@@ -266,7 +266,7 @@ def chunk_text(
         overlap: Characters shared between neighbours (0 <= overlap < size).
 
     Returns:
-        The list of chunks; empty when ``text`` is empty.
+        The list of chunks; empty when ``text`` is empty or only whitespace.
 
     Raises:
         ValueError: If ``size``/``overlap`` are outside their valid ranges.
@@ -278,7 +278,7 @@ def chunk_text(
     if overlap >= size:
         raise ValueError("overlap must be smaller than size.")
 
-    if not text:
+    if not text or not text.strip():
         return []
 
     step = size - overlap

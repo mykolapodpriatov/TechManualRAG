@@ -5,7 +5,7 @@ llama-index-multi-modal-llms-ollama
 llama-index-vector-stores-qdrant
 qdrant-client
 sentence-transformers
-PyMuPDF
+PyMuPDF>=1.24,<2
 pytesseract
 pdf2image
 pillow

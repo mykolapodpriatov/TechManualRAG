@@ -37,6 +37,8 @@ jobs:
         # ollama/sentence-transformers would be slow. qdrant-client is light
         # (no ML framework) and runs fully local/embedded, so it's cheap to add;
         # retrieve.py tests inject a stub embedder instead of sentence-transformers.
-        run: pip install pytest PyMuPDF qdrant-client
+        # PyMuPDF 2.x is a different distribution (it pulls onnxruntime) and
+        # changes image-rect order. Stay on 1.x, which is what the tests describe.
+        run: pip install pytest 'PyMuPDF>=1.24,<2' qdrant-client
       - name: Run tests
         run: pytest -q

@@ -86,9 +86,14 @@ def main():
     query = st.text_input("Введите запрос к документации:")
 
     if st.button("Найти") and query:
+        # One filled bound is enough. Requiring both used to drop the filter
+        # and search the whole manual.
         page_range = None
-        if page_from is not None and page_to is not None:
-            page_range = (int(page_from), int(page_to))
+        if page_from is not None or page_to is not None:
+            page_range = (
+                int(page_from) if page_from is not None else None,
+                int(page_to) if page_to is not None else None,
+            )
         score_floor = min_score if min_score > 0.0 else None
         with st.spinner("Ищем в базе знаний..."):
             try:

@@ -25,5 +25,6 @@ claudedocs/
 
 # OS / editor
 .DS_Store
+.claude/
 .idea/
 .vscode/

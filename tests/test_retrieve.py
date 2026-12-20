@@ -206,6 +206,72 @@ def test_search_pages_restricts_hits_to_range(qdrant_path: str) -> None:
     assert len(unfiltered) == 3
 
 
+def test_search_open_page_bound_keeps_one_side(qdrant_path: str) -> None:
+    three_pages = [
+        PageChunks(page_no=1, chunks=["Torque spec page one about head bolts."]),
+        PageChunks(page_no=2, chunks=["Torque spec page two about lock nuts."]),
+        PageChunks(page_no=3, chunks=["Torque spec page three about washers."]),
+    ]
+    build_index(three_pages, "manuals", path=qdrant_path, embedder=_stub_embedder)
+
+    from_two = search(
+        "torque spec",
+        "manuals",
+        path=qdrant_path,
+        top_k=10,
+        pages=(2, None),
+        embedder=_stub_embedder,
+    )
+    assert {result.page_no for result in from_two} == {2, 3}
+
+    until_two = search(
+        "torque spec",
+        "manuals",
+        path=qdrant_path,
+        top_k=10,
+        pages=(None, 2),
+        embedder=_stub_embedder,
+    )
+    assert {result.page_no for result in until_two} == {1, 2}
+
+    both_open = search(
+        "torque spec",
+        "manuals",
+        path=qdrant_path,
+        top_k=10,
+        pages=(None, None),
+        embedder=_stub_embedder,
+    )
+    assert {result.page_no for result in both_open} == {1, 2, 3}
+
+
+def test_search_rejects_inverted_or_non_positive_page_range(qdrant_path: str) -> None:
+    with pytest.raises(ValueError, match="invalid pages"):
+        search(
+            "torque",
+            "manuals",
+            path=qdrant_path,
+            pages=(3, 1),
+            embedder=_stub_embedder,
+        )
+    with pytest.raises(ValueError, match="invalid pages"):
+        search(
+            "torque",
+            "manuals",
+            path=qdrant_path,
+            pages=(0, None),
+            embedder=_stub_embedder,
+        )
+    with pytest.raises(ValueError, match="invalid pages"):
+        search(
+            "torque",
+            "manuals",
+            path=qdrant_path,
+            pages=(None, 0),
+            embedder=_stub_embedder,
+        )
+
+
 def test_search_min_score_drops_weak_hits(qdrant_path: str) -> None:
     # Unit vectors so cosine equals the first component against query [1, 0]:
     # strong -> 0.9, weak -> 0.1.
